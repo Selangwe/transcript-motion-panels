@@ -1,0 +1,12 @@
+@font-face { font-family: 'Inter'; src: url('fonts/Inter-Variable.ttf') format('truetype'); font-weight: 100 900; }
+@font-face { font-family: 'JetBrains Mono'; src: url('fonts/JetBrainsMono-Variable.ttf') format('truetype'); font-weight: 100 800; }
+
+html, body { margin: 0; padding: 0; background: #1b1a18; overflow: hidden; }
+#stage {
+  position: relative; width: 1080px; height: 960px; overflow: hidden;
+  font-family: 'Inter', system-ui, sans-serif; font-feature-settings: 'tnum' 0;
+  -webkit-font-smoothing: antialiased; text-rendering: geometricPrecision;
+}
+#stage * { box-sizing: border-box; }
+.mono { font-family: 'JetBrains Mono', ui-monospace, monospace; }
+.nowrap { white-space: nowrap; }

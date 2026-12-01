@@ -1,0 +1,76 @@
+{
+  "note": "Demo on a Google Business Profile ad, clip seconds 49.3-75.3. The cues come from that clip's words.tsv; to render it, point speaker.video and words at your own clip and its transcript.",
+  "fps": 30,
+  "from": 49.3,
+  "to": 75.3,
+  "words": "../_work/words.tsv",
+  "speaker": { "video": "C:/path/to/your-clip.mov", "top": 401 },
+  "hud": {
+    "label": "Profile setup", "total": 5, "show": "@set",
+    "steps": [
+      { "at": "@location", "icon": "pin" },
+      { "at": "@opening", "icon": "clock" },
+      { "at": "@photos", "icon": "photo" },
+      { "at": "@whatsapp", "icon": "chat" },
+      { "at": "@reviews", "icon": "star" }
+    ]
+  },
+  "scenes": [
+    {
+      "id": "fix", "type": "terminal", "from": 49.3,
+      "title": "Your Business", "icon": "store", "path": "~/google-profile", "pathAt": 49.45,
+      "command": { "text": "/fix my-profile", "at": "@help" },
+      "blocks": [
+        { "type": "big", "at": "@75*", "count": { "value": 75000, "dur": 0.55 }, "layout": "stack", "word": "FCFA", "wordAt": "@fans" },
+        { "type": "checklist", "at": "@set", "rows": [
+          { "label": "Set up", "at": "@set", "checkAt": "@up", "status": "done" },
+          { "label": "Verify", "at": "@verify", "checkAt": "@verify$", "status": "verified", "statusColor": "accent" }
+        ] }
+      ]
+    },
+    {
+      "id": "profile", "type": "annotate", "from": "@your goku",
+      "label": "Google Business Profile", "labelAt": "@goku",
+      "mock": { "kind": "profile", "name": "Your Business", "category": "Shop" },
+      "dim": { "at": "@information" },
+      "marks": [
+        { "box": "info", "label": "Information", "at": "@information" },
+        { "box": "details", "label": "Details", "at": "@details" }
+      ],
+      "stamp": [
+        { "text": "✓ Accurate", "at": "@accurate" },
+        { "text": "✓ Correct", "at": "@correct" }
+      ]
+    },
+    {
+      "id": "add", "type": "grid", "from": "@also",
+      "command": { "text": "/add --to-profile", "at": "@add" },
+      "cols": 2, "tileH": 118,
+      "tiles": [
+        { "text": "Location pin", "icon": "pin", "at": "@location", "litAt": "@location" },
+        { "text": "Opening hours", "icon": "clock", "at": "@opening", "litAt": "@opening" },
+        { "text": "Photos", "icon": "photo", "at": "@photos", "litAt": "@photos" },
+        { "text": "Services", "icon": "tag", "at": "@services", "litAt": "@services" }
+      ],
+      "footer": [ { "text": "→ on your Google Business profile", "at": "@google" } ]
+    },
+    {
+      "id": "reach", "type": "nodes", "from": "@and we also",
+      "nodes": [
+        { "icon": "chat", "label": "WhatsApp", "caption": "Messages", "at": "@whatsapp", "litAt": "@whatsapp" },
+        { "icon": "phone", "label": "Calls", "caption": "Mobile", "at": "@mobile", "litAt": "@mobile" }
+      ],
+      "center": { "kind": "chip", "text": "Your number", "at": "@number" },
+      "loop": { "at": "@so", "dur": 0.5 }
+    },
+    {
+      "id": "reviews", "type": "stat", "from": "@and also",
+      "icon": "star", "title": "Genuine reviews", "titleAt": "@genuine", "desc": false,
+      "stars": { "at": "@collect", "dur": 0.5 },
+      "chips": [
+        { "text": "Genuine", "style": "outline", "at": "@genuine" },
+        { "text": "Reviews", "style": "fill", "at": "@reviews" }
+      ]
+    }
+  ]
+}
