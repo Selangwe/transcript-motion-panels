@@ -7,7 +7,9 @@ const SCENES = {};
 const BLOCKS = {};
 
 function cardFrame(r, inner, extra = {}) {
-  return abs(r.x, r.y, r.w, r.h, { background: T.card, border: `1.5px solid ${T.line}`, overflow: 'visible', ...extra }, inner);
+  // over live video (overlay canvas) the card needs a shadow to sit off the wall behind it
+  const shadow = MODE === 'overlay' ? { boxShadow: '0 22px 60px rgba(0,0,0,0.5), 0 4px 14px rgba(0,0,0,0.35)' } : {};
+  return abs(r.x, r.y, r.w, r.h, { background: T.card, border: `1.5px solid ${T.line}`, overflow: 'visible', ...shadow, ...extra }, inner);
 }
 function starSvg(size, filled, color) {
   return `<svg width="${size}" height="${size}" viewBox="0 0 24 24" style="display:block;flex:none"><path d="M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1L3.2 9.5l6.1-.9z" fill="${filled ? color : 'none'}" stroke="${filled ? color : T.faint}" stroke-width="1.8" stroke-linejoin="round"/></svg>`;
@@ -177,13 +179,30 @@ SCENES.big = (s, t, r) => {
   if (s.label) o += abs(44, 34, r.w - 88, 30, { fontFamily: MONO, fontSize: 22, letterSpacing: '0.14em', textTransform: 'uppercase', color: T.accent, whiteSpace: 'nowrap' }, typeLine(s.label, t, s.labelAt, { cps: 50 }).html);
   o += BLOCKS.big(s, t, { x: 52, y: s.label ? 120 : 90, w: r.w - 104, h: r.h - 200 });
   (s.chips || []).forEach((c, k) => {
-    o += abs(52 + k * 0, r.h - 96 - k * 0, r.w - 104, 50, { display: 'flex', justifyContent: k === 0 ? 'flex-start' : 'flex-end', ...enter(t, c.at, 'pop') }, chip(c.text, c.style || 'fill', 20));
+    o += abs(52 + k * 0, r.h - 96 - k * 0, r.w - 104, 50, { display: 'flex', justifyContent: k === 0 ? 'flex-start' : 'flex-end', ...enter(t, c.at, 'pop') }, chip(c.text, c.style || 'fill', c.size || 20));
   });
   return cardFrame(r, o);
 };
 
 // ---------- chapter: the orange number square, "/ 05", a typed title ----------
 SCENES.chapter = (s, t) => {
+  if (s.n === false) {
+    // No number: for a video that names its items without counting them (or skips one). A small accent label,
+    // the name typed large on its word, and an accent bar that draws under it as the last letter lands.
+    const e = enter(t, s.squareAt ?? s.from, s.enter || 'cut');
+    const at = s.titleAt ?? s.from + 0.08, cps = s.cps ?? 30, size = s.size ?? (MODE === 'full' ? 104 : 92);
+    const ly = MODE === 'full' ? 800 : 330, ty = ly + 58;
+    let o = '';
+    if (s.label) o += abs(0, ly, W, 34, { textAlign: 'center', fontFamily: MONO, fontSize: 24, letterSpacing: '0.26em', textTransform: 'uppercase', color: T.accent, ...e }, esc(s.label));
+    o += abs(0, ty, W, Math.round(size * 1.3), { textAlign: 'center', fontFamily: SANS, fontWeight: 600, fontSize: size, letterSpacing: '-0.025em', color: T.cream, whiteSpace: 'nowrap', lineHeight: 1.2 },
+      typeLine(s.title, t, at, { cps }).html);
+    const done = at + String(s.title || '').length / cps;
+    const bw = Math.min(W - 160, Math.round(String(s.title || '').length * size * 0.56));
+    o += abs(Math.round((W - bw) / 2), ty + Math.round(size * 1.34), Math.round(bw * prog(t, s.barAt ?? done, 0.35)), 6, { background: T.accent });
+    if (s.sub) o += abs(0, ty + Math.round(size * 1.34) + 34, W, 40, { textAlign: 'center', fontFamily: MONO, fontSize: 26, color: T.dim, whiteSpace: 'nowrap' },
+      typeLine(s.sub, t, s.subAt ?? done + 0.2, { cps: 40 }).html);
+    return o;
+  }
   const total = String(s.total ?? STORY.hud?.total ?? 5).padStart(2, '0');
   const n = String(s.n ?? 1).padStart(2, '0');
   const withCard = !!s.card;
@@ -285,7 +304,8 @@ SCENES.annotate = (s, t, r) => {
   }
   const stamps = Array.isArray(s.stamp) ? s.stamp : s.stamp ? [s.stamp] : [];
   const stp = after ? null : current(stamps, t);
-  if (stp) o += abs(sx, sy + sh - 92, sw - 18, 76, { display: 'flex', justifyContent: 'flex-end', alignItems: 'center', transformOrigin: 'right center', ...enter(t, stp.at, 'slam') },
+  // a stamp sits at the bottom right unless it gives y (a fraction of the screen height) to clear other labels
+  if (stp) o += abs(sx, stp.y != null ? sy + stp.y * sh : sy + sh - 92, sw - 18, 76, { display: 'flex', justifyContent: 'flex-end', alignItems: 'center', transformOrigin: 'right center', ...enter(t, stp.at, 'slam') },
     span({ background: T.accent, color: '#fff6ef', fontFamily: SANS, fontWeight: 600, fontSize: 48, padding: '6px 18px 8px', lineHeight: 1.1, letterSpacing: '-0.01em', whiteSpace: 'nowrap' }, esc(stp.text)));
   if (after && s.after.chip) o += abs(r.w - 420, -20, 420 + 16, 44, { display: 'flex', justifyContent: 'flex-end', transformOrigin: 'right center', ...enter(t, s.after.chipAt ?? s.after.at + 0.25, 'pop') }, chip(s.after.chip, 'fill', 17));
   return cardFrame(r, o);
@@ -433,7 +453,7 @@ SCENES.grid = (s, t, r) => {
   const foot = s.footer || [];
   foot.forEach((f, i) => {
     const fy = r.h - 36 - (foot.length - i) * 42;
-    o += abs(P, fy, r.w - 2 * P, 38, { fontFamily: MONO, fontSize: 24, color: f.accent ? T.accent : i === 0 && foot.length > 1 ? T.dim : T.cream, whiteSpace: 'nowrap' }, typeLine(f.text, t, f.at, { cps: f.cps ?? 45 }).html);
+    o += abs(P, fy, r.w - 2 * P, 38, { fontFamily: MONO, fontSize: f.size ?? 24, color: f.accent ? T.accent : i === 0 && foot.length > 1 ? T.dim : T.cream, whiteSpace: 'nowrap' }, typeLine(f.text, t, f.at, { cps: f.cps ?? 45 }).html);
   });
   return cardFrame(r, o);
 };

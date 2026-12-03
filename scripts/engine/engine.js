@@ -4,7 +4,8 @@
 // Times in the story are absolute seconds on the story clock (the clip's, unless the story says so).
 
 const W = 1080;
-let MODE = 'panel';          // 'panel' = 1080x960 top half, 'full' = 1080x1920 full screen
+let MODE = 'panel';          // 'panel' = 1080x960 top half, 'full' = 1080x1920 full screen,
+                             // 'overlay' = 1080x1920 transparent, cards over the full-frame speaker (story "canvas": "overlay")
 let H = 960;
 let STORY = null;
 let T = null;                // theme colours
@@ -30,6 +31,8 @@ const SERIF = "Georgia, 'Times New Roman', serif";
 const LAYOUT = {
   panel: { card: { x: 66, y: 108, w: 948, h: 648 }, hud: 780, band: 893 },
   full:  { card: { x: 66, y: 560, w: 948, h: 700 }, hud: 1392, band: 1853 },
+  // over the wall above the speaker's head; check the head top (matte.py tops) and move it with the story's "card" or a scene's "rect"
+  overlay: { card: { x: 66, y: 60, w: 948, h: 470 }, hud: 560, band: null },
 };
 
 // ---------- small helpers ----------
@@ -240,7 +243,7 @@ function bandRow(r, tick) {
   return (BAND_CACHE[key] = a.join(''));
 }
 function renderBand(t, scene) {
-  if (STORY.band === false || scene?.band === false) return '';
+  if (MODE === 'overlay' || STORY.band === false || scene?.band === false) return '';
   const y = LAYOUT[MODE].band, tick = Math.floor(t / 0.45);
   const row = r => esc(bandRow(r, tick)).replace(/ /g, '&nbsp;');
   return abs(0, y, W, 56, { fontFamily: MONO, fontSize: 20, lineHeight: '25px', color: '#55534d', whiteSpace: 'nowrap', overflow: 'hidden', letterSpacing: '-0.2px' },
@@ -261,13 +264,16 @@ function activeScene(t) {
 window.loadStory = async function (story, mode) {
   STORY = story;
   MODE = mode || 'panel';
-  H = MODE === 'full' ? 1920 : 960;
+  H = MODE === 'panel' ? 960 : 1920;
   T = { ...DEFAULT_THEME, ...(story.theme || {}) };
+  if (MODE === 'overlay' && story.card) LAYOUT.overlay.card = { ...LAYOUT.overlay.card, ...story.card };
   const st = document.getElementById('stage');
   st.style.height = H + 'px';
-  st.style.background = T.bg;
+  const ground = MODE === 'overlay' ? 'transparent' : T.bg;   // overlay: render.mjs screenshots with omitBackground
+  st.style.background = ground;
   st.style.color = T.cream;
-  document.body.style.background = T.bg;
+  document.body.style.background = ground;
+  document.documentElement.style.background = ground;
   // load every image the story uses before the first frame
   const urls = [];
   JSON.stringify(story, (k, v) => { if ((k === 'image' || k === 'src') && typeof v === 'string') urls.push(v); return v; });
@@ -288,7 +294,16 @@ window.renderFrame = function (t, sceneId) {
     const fn = SCENES[scene.type];
     if (!fn) throw new Error('unknown scene type: ' + scene.type);
     const r = { ...(scene.rect || LAYOUT[MODE].card) };
-    html += fn(scene, t, r);
+    let body = fn(scene, t, r);
+    if (MODE === 'overlay') {
+      // over live video the card itself comes and goes: cardIn (an enter kind) at the scene's start, out from cardOutAt
+      const inn = scene.cardIn ? enter(t, scene.from, scene.cardIn) : {};
+      const out = scene.cardOutAt != null ? prog(t, scene.cardOutAt, scene.cardOutDur ?? 0.26, EASE.inOut) : 0;
+      const op = (inn.opacity ?? 1) * (1 - out);
+      body = div({ position: 'absolute', left: 0, top: 0, width: W, height: H, opacity: op, transformOrigin: `${r.x + r.w / 2}px ${r.y + r.h / 2}px`,
+        transform: `${inn.transform || ''} translateY(${-out * 34}px) scale(${1 - out * 0.04})` }, body);
+    }
+    html += body;
   }
   html += renderHud(t, scene);
   html += renderBand(t, scene);

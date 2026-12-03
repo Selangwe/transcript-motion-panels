@@ -68,7 +68,8 @@ Blocks:
 A plain card with one large number or word. It takes the `big` block's fields directly, plus:
 
 - `label` and `labelAt`: a typed accent label.
-- `chips [{text, style, at}]`: they pop in along the bottom.
+- `chips [{text, style, at, size}]`: they pop in along the bottom, the first on the left and the second on the right. `size` is the font size (20 by default; 27 reads well over video).
+- `size` sets the number's size. In a card shorter than the panel's (the overlay canvas's 470 px), keep it at 280 or below so the chips clear the number.
 
 ```json
 { "id": "price", "type": "big", "from": "@only", "label": "Monthly price", "labelAt": "@only",
@@ -88,6 +89,12 @@ The orange number square, "/ 05" beside it, and a typed uppercase title. Use `fu
 - `n`, `total` (defaults to `hud.total`), `title`, `titleAt` (defaults to just after `from`), `cps` (55), `label` (small mono text above the square, like "Tool"), `squareAt`, `enter` (`cut`).
 - With `card`, the square sits higher and a card (any card scene, `stat` by default) fills the space below. The reference shows the item's repo card this way.
 - Without `full`, it draws in the panel and the speaker stays on screen.
+- `n: false` drops the number square for a video that names its items without counting them on screen: a large typed title with an accent bar that grows under it once typing ends (`barAt` to move it), an optional small accent `label` above (it appears at `squareAt`), and an optional typed `sub` line under the bar (`subAt`).
+
+```json
+{ "id": "ch_play", "type": "chapter", "from": "@No matter", "n": false, "title": "Playwright", "titleAt": "@playwright", "cps": 22,
+  "sub": "uses your web browser", "subAt": "@use your" }
+```
 
 ## stat
 
@@ -128,7 +135,7 @@ A light screen inside the card, which can be a mock page or a screenshot. On it 
 - `scan {at, dur}`: one accent line sweeps down the screen.
 - `dim {at}`: darkens everything except the marked boxes. Use it to show only what is being named.
 - `marks [{box, label, side, at, size}]`. `box` is an anchor name (below) or `[x, y, w, h]` as fractions of the screen. `side` is `right` (default), `left`, `top` or `bottom`.
-- `stamp`: `{text, at}` or a list. A list works like states, where each one replaces the last.
+- `stamp`: `{text, at, y}` or a list. A list works like states, where each one replaces the last. The stamp sits at the bottom right. Use `y` (a fraction of the screen height, for example 0.36) to move it up when labels low on the right would be covered.
 - `after {at, image | mock, chip, chipAt}`: cuts to a second screen and drops the marks. The chip pops in at the top right.
 
 Mock kinds and their anchors:
@@ -190,7 +197,7 @@ An optional typed command, then a grid of tiles that appear or light on their wo
 - `command {text, at, cps}`, or `false` for no command line.
 - `cols` (3), `tileH` (100).
 - `tiles [{text, icon, at, litAt, enter, size}]`: an empty slot until `at`, then a tile, which turns solid accent at `litAt`. Set `slots: false` to hide the empty slots. To make a tile appear already lit, use the same cue for `at` and `litAt`.
-- `footer [{text, at, accent, cps}]`: typed lines at the bottom. When there are two or more, the first is dim.
+- `footer [{text, at, accent, cps, size}]`: typed lines at the bottom (size 24 by default). When there are two or more, the first is dim.
 
 ## list
 

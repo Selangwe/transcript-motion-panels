@@ -58,6 +58,8 @@ export function findCue(words, q, lo, hi) {
 }
 
 const TIME_KEY = k => ['from', 'to', 'at', 'until'].includes(k) || /At$/.test(k);
+// Inside a scene, from/to are not times (links use them for node numbers, chat messages for who sent them).
+const INNER_TIME_KEY = k => ['at', 'until'].includes(k) || /At$/.test(k);
 
 // Resolves every cue in place and returns a log of [where, cue, word, seconds].
 export function resolveStory(story, words) {
@@ -91,7 +93,7 @@ export function resolveStory(story, words) {
       if (!o || typeof o !== 'object') return;
       for (const k of Object.keys(o)) {
         if (o === s && (k === 'from' || k === 'to')) continue;
-        if (TIME_KEY(k) && isCue(o[k])) o[k] = R(o[k], s.from - 0.35, s.to + 0.35, `${path}.${k}`);
+        if (INNER_TIME_KEY(k) && isCue(o[k])) o[k] = R(o[k], s.from - 0.35, s.to + 0.35, `${path}.${k}`);
         else if (typeof o[k] === 'object') walk(o[k], `${path}.${k}`);
       }
     };
@@ -122,7 +124,7 @@ export function checkStory(story) {
       for (const k of Object.keys(o)) {
         if (o === s && (k === 'from' || k === 'to')) continue;
         const v = o[k];
-        if (TIME_KEY(k) && typeof v === 'number') {
+        if (INNER_TIME_KEY(k) && typeof v === 'number') {
           if (v > s.to + 0.01) warn.push(`${path}.${k} = ${v} is after the scene ends (${s.to}), so it is never seen`);
           if (v < s.from - 0.4) warn.push(`${path}.${k} = ${v} is before the scene starts (${s.from})`);
           if (k !== 'until') times.push(v);

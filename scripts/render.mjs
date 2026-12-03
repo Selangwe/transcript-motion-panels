@@ -2,6 +2,7 @@
 // Renders a story (story.json) to video, frame by frame, in headless Chromium.
 //   split scenes  -> one continuous top-half panel, 1080x960:   <out>/panel_<from>-<to>s.mp4
 //   full scenes   -> one full-screen clip each, 1080x1920:      <out>/full_<id>.mp4
+//   "canvas": "overlay" -> split scenes render as cards on a transparent 1080x1920 page instead: <out>/overlay_<from>-<to>s.mov (alpha)
 // It first resolves every word cue against the transcript and prints the cue table.
 //
 // usage: node render.mjs <story.json> [--out DIR] [--workers 4] [--only panel|full|<scene id>]
@@ -68,13 +69,14 @@ const warnings = checkStory(story);
 if (warnings.length) console.log('\nwarnings:\n  ' + warnings.join('\n  '));
 console.log('\nscenes:\n' + story.scenes.map(s => `  ${s.id.padEnd(14)} ${s.type.padEnd(10)} ${fmt(s.from).padStart(7)} - ${fmt(s.to).padEnd(7)} ${s.full ? 'FULL SCREEN' : ''}`).join('\n'));
 if (flag('check')) process.exit(0);
+const OVERLAY = story.canvas === 'overlay';   // transparent 1080x1920 cards over the full-frame speaker
 
 const { chromium } = loadPlaywright();
 const FF = findFfmpeg();
 const ENGINE = pathToFileURL(path.join(HERE, 'engine', 'index.html')).href;
 
 async function openPage(browser, mode) {
-  const h = mode === 'full' ? 1920 : 960;
+  const h = mode === 'panel' ? 960 : 1920;
   const page = await browser.newPage({ viewport: { width: 1080, height: h }, deviceScaleFactor: 1 });
   page.on('pageerror', e => console.error('page error:', e.message));
   await page.goto(ENGINE);
@@ -83,11 +85,15 @@ async function openPage(browser, mode) {
 }
 async function shoot(page, mode, t, sceneId, file) {
   await page.evaluate(([tt, id]) => window.renderFrame(tt, id), [t, sceneId]);
-  await page.screenshot({ path: file, type: 'png', clip: { x: 0, y: 0, width: 1080, height: mode === 'full' ? 1920 : 960 } });
+  await page.screenshot({ path: file, type: 'png', omitBackground: mode === 'overlay', clip: { x: 0, y: 0, width: 1080, height: mode === 'panel' ? 960 : 1920 } });
 }
 
-function encode(dir, out) {
-  const r = spawnSync(FF, ['-hide_banner', '-loglevel', 'error', '-y', '-framerate', String(story.fps), '-i', path.join(dir, 'f_%05d.png'),
+function encode(dir, out, alpha = false) {
+  // overlay canvas: keep the alpha, lossless PNG in a .mov; compose.py bake puts it over the speaker for CapCut
+  const r = alpha
+    ? spawnSync(FF, ['-hide_banner', '-loglevel', 'error', '-y', '-framerate', String(story.fps), '-i', path.join(dir, 'f_%05d.png'),
+      '-c:v', 'png', '-pix_fmt', 'rgba', '-an', out], { stdio: 'inherit' })
+    : spawnSync(FF, ['-hide_banner', '-loglevel', 'error', '-y', '-framerate', String(story.fps), '-i', path.join(dir, 'f_%05d.png'),
     '-vf', 'scale=out_color_matrix=bt709:out_range=tv,format=yuv420p', '-c:v', 'libx264', '-crf', CRF, '-preset', 'medium',
     '-color_range', 'tv', '-colorspace', 'bt709', '-color_primaries', 'bt709', '-color_trc', 'bt709', '-movflags', '+faststart', '-an', out], { stdio: 'inherit' });
   if (r.status !== 0) throw new Error('ffmpeg failed on ' + out);
@@ -111,7 +117,7 @@ async function renderJob(browser, job) {
     }
     await page.close();
   }));
-  encode(dir, job.file);
+  encode(dir, job.file, job.mode === 'overlay');
   if (!flag('keep-frames')) fs.rmSync(dir, { recursive: true, force: true });
   console.log(`  wrote ${job.file}  (${n} frames, ${((Date.now() - t0) / 1000).toFixed(1)} s)`);
 }
@@ -137,13 +143,14 @@ try {
     const times = opt('still').split(',').map(Number).filter(x => !isNaN(x));
     const dir = path.join(OUT, 'stills');
     fs.mkdirSync(dir, { recursive: true });
-    const panel = await openPage(browser, 'panel');
+    const PM = OVERLAY ? 'overlay' : 'panel';
+    const panel = await openPage(browser, PM);
     const full = story.scenes.some(s => s.full) ? await openPage(browser, 'full') : null;
     const items = [];
     for (const t of times) {
       const fs_ = story.scenes.find(s => s.full && t >= s.from && t < s.to);
       const file = path.join(dir, `t_${fmt(t)}${fs_ ? '_full' : ''}.png`);
-      if (fs_) await shoot(full, 'full', t, fs_.id, file); else await shoot(panel, 'panel', t, null, file);
+      if (fs_) await shoot(full, 'full', t, fs_.id, file); else await shoot(panel, PM, t, null, file);
       items.push({ file, label: `${t.toFixed(2)}s${fs_ ? ' full' : ''}` });
     }
     const sheetFile = path.join(OUT, 'stills_sheet.png');
@@ -152,8 +159,10 @@ try {
   } else {
     const jobs = [];
     const from = +opt('from', story.from), to = +opt('to', story.to);
-    if (story.scenes.some(s => !s.full) && (!ONLY || ONLY === 'panel'))
-      jobs.push({ name: `panel_${fmt(from)}-${fmt(to)}s`, mode: 'panel', from, to, scene: null, file: path.join(OUT, `panel_${fmt(from)}-${fmt(to)}s.mp4`) });
+    if (story.scenes.some(s => !s.full) && (!ONLY || ONLY === 'panel')) {
+      const kind = OVERLAY ? 'overlay' : 'panel';
+      jobs.push({ name: `${kind}_${fmt(from)}-${fmt(to)}s`, mode: kind, from, to, scene: null, file: path.join(OUT, `${kind}_${fmt(from)}-${fmt(to)}s.${OVERLAY ? 'mov' : 'mp4'}`) });
+    }
     for (const s of story.scenes.filter(s => s.full)) {
       if (ONLY && ONLY !== 'full' && ONLY !== s.id) continue;
       jobs.push({ name: `full_${s.id}`, mode: 'full', from: s.from, to: s.to, scene: s.id, file: path.join(OUT, `full_${s.id}.mp4`) });
@@ -162,8 +171,10 @@ try {
     for (const j of jobs) await renderJob(browser, j);
     // hand-off files: the resolved story (for compose.py) and beats/overlays for the CapCut skill
     const panelJob = jobs.find(j => j.mode === 'panel');
+    const overlayJob = jobs.find(j => j.mode === 'overlay');
     story.renders = {
       panel: panelJob ? { file: panelJob.file, from: panelJob.from, to: panelJob.to } : null,
+      overlay: overlayJob ? { file: overlayJob.file, from: overlayJob.from, to: overlayJob.to } : null,
       full: jobs.filter(j => j.mode === 'full').map(j => ({ id: j.scene, file: j.file, from: j.from, to: j.to })),
     };
     fs.writeFileSync(path.join(OUT, 'story.resolved.json'), JSON.stringify(story, null, 1));
@@ -172,6 +183,8 @@ try {
       beats: panelJob ? [{ from: +panelJob.from.toFixed(6), to: +panelJob.to.toFixed(6), panel: panelJob.file.replace(/\\/g, '/'), panel_at: +panelJob.from.toFixed(6) }] : [],
       overlays: story.renders.full.map(f => ({ from: +f.from.toFixed(6), file: f.file.replace(/\\/g, '/') })),
     };
+    if (overlayJob) capcut.overlay_alpha = { from: +overlayJob.from.toFixed(6), to: +overlayJob.to.toFixed(6), file: overlayJob.file.replace(/\\/g, '/'),
+      next: 'py -I compose.py bake <render dir>/story.resolved.json --video <speaker video on the story clock>; put the baked clip on the overlay track at from' };
     fs.writeFileSync(path.join(OUT, 'capcut.json'), JSON.stringify(capcut, null, 1));
     console.log(`\nresolved story: ${path.join(OUT, 'story.resolved.json')}\ncapcut beats:   ${path.join(OUT, 'capcut.json')}`);
   }
