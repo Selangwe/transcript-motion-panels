@@ -146,6 +146,8 @@ Mock kinds and their anchors:
 
 When a real screenshot would explain the point better than a mock, use `image`. Blur names, numbers and faces that aren't the user's, and give marks `[x, y, w, h]` boxes measured on the image.
 
+**Crop screenshots to the screen's shape first.** The image fills the card's screen with `object-fit: cover`: 900×562 (1.6:1) in the panel, 900×384 on the overlay canvas (a 470 tall card). A wider or taller image gets its edges cut off, and marks (fractions of the screen, not of the image) then miss their targets. To make a small detail readable, like a star count or one button, crop close around it rather than showing the whole page. A full GitHub page at 900 px wide is too small to read on a phone. Check the boxes on a debug copy before you render.
+
 ## nodes
 
 Two or three boxes, each with an icon and a label, that appear and light up on their words. They can be joined by a loop or by arrows, with an item in the centre and a changing verdict.
