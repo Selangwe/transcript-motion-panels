@@ -26,6 +26,7 @@ Requirements:
 - Node 18+ with Playwright installed globally (`npm i -g playwright`, then `npx playwright install chromium`)
 - Python 3 with `imageio-ffmpeg` and `Pillow`, or set `MOTION_FFMPEG` to an ffmpeg binary
 - A word-level transcript, `words.tsv`, with one word per line: `start<TAB>end<TAB>prob<TAB>word` (times in seconds). Any Whisper setup with word timestamps can produce it. The skill expects the companion `capcut-talking-head-style` skill's `transcribe.py`, but it isn't required.
+- The [motion-design skill](https://github.com/LottieFiles/motion-design-skill) by LottieFiles (`npx skills add LottieFiles/motion-design-skill`). Every animation this skill makes is planned with its timing, easing, choreography and motion-psychology principles, as guidance on top of each style's own look. See "Motion design principles" in [SKILL.md](SKILL.md).
 
 ## Use
 
@@ -42,5 +43,6 @@ The story format is described in [SKILL.md](SKILL.md) and every scene's fields a
 
 ## Credits
 
+- Motion principles come from LottieFiles' [motion-design skill](https://github.com/LottieFiles/motion-design-skill) (MIT).
 - The style is modelled on a [chase_ai_ TikTok](https://www.tiktok.com/@chase_ai_/video/7709023510118632718), which its creator made with HyperFrames. The reference video is not included in this repo.
 - [Inter](https://github.com/rsms/inter) and [JetBrains Mono](https://github.com/JetBrains/JetBrainsMono) are bundled under the SIL Open Font License 1.1 (see `scripts/engine/fonts/`).
