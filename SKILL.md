@@ -20,6 +20,22 @@ The screen is split in two. The speaker sits in the bottom half. The top half is
 - **Pronouns.** Say "the speaker".
 - **Be honest about checks.** `compose.py preview` is ffmpeg putting the panel over the clip. It shows timing and look, not CapCut's render. Say what you looked at and what you didn't.
 
+## Motion design principles (every animation)
+
+Every animation this skill produces, in any style, is planned with the **motion-design** skill by LottieFiles (https://github.com/LottieFiles/motion-design-skill, MIT). This holds for any Claude session and anyone who uses this repo. If it isn't installed, install it (`npx skills add LottieFiles/motion-design-skill`, after the user OKs it) or read its `SKILL.md` and `reference/quality-checklist.md` from GitHub before planning motion.
+
+Use it as **guidance, not as a rulebook**. It teaches how good motion is built and why it feels the way it does. A style's own signature always wins: this style's hard cuts between scenes, skeleton-to-content swaps, slams and pops all stay. Use the skill to refine motion slightly inside a style, never to replace it.
+
+What to take from it:
+- **Intent first.** Before choosing an entrance, name what the viewer should feel at that beat (urgency, calm, surprise) and which element is the hero. Only the hero gets the biggest motion and the accent.
+- **One personality per style.** This style is *Energetic*: short entrances (0.1–0.35 s), out-expo and out-back easing, visible overshoot on slams and pops. Keep one signature easing, a palette of three durations, and one main entrance pattern so the video feels consistent.
+- **Directional easing.** Ease out on the way in, ease in on the way out, and make exits about 65–75% as long as entrances. Never move anything in space at a constant speed; linear is only for progress bars and spinners.
+- **Choreography.** Lead with the hero. Things that enter together come from the same direction. With three or more elements, keep no more than about a third of them moving at once, and keep a stagger under 0.5 s in total.
+- **Layers.** A beat feels richer with a primary action, a small secondary reaction (a chip settling after its mark, a slot pulsing as the HUD fills) and some quiet ambient life (the ASCII band). Add the secondary layer where it costs nothing; don't add motion that pulls focus from the word being said.
+- **Slight refinements, not rewrites.** For example, an important label that replaces a skeleton can rise a few pixels as it appears instead of only fading, and a lit tile can settle with a small overshoot. The hard cuts stay hard.
+
+At the stills and preview steps, also check the motion against the skill's quality checklist (easing direction, durations, stagger budget, one hero at a time) and say in the report what you changed because of it.
+
 ## Tools
 
 Scripts are in `scripts/` next to this file (`%USERPROFILE%\.claude\skills\transcript-motion-panels\scripts`).
@@ -35,10 +51,10 @@ If Playwright is missing, `npm i -g playwright` and then `npx playwright install
 ## One round
 
 1. **Get the words.** Transcribe the clip once (above) and read `transcript.txt`. Where Whisper misheard a word ("Goku" for "Google", "fans" for "francs"), cue the word as transcribed, write the right word on screen, and ask the user only when the meaning is unclear.
-2. **Plan the beats.** Split the speech into ideas of one sentence or one clause each. Give each idea a scene from the "Choosing a scene" table in `references/scenes.md`. Aim for a new picture every 2–5 s, with 2–5 things landing on words inside each one. If the video counts through items ("five tools", "three steps"), add the HUD tracker and a full-screen `chapter` at each item. A recap at the end is a full-screen `list`, and the last line is a `cta`. Pick what lands on which word: nouns and numbers the speaker stresses.
+2. **Plan the beats.** Split the speech into ideas of one sentence or one clause each. Give each idea a scene from the "Choosing a scene" table in `references/scenes.md`. Aim for a new picture every 2–5 s, with 2–5 things landing on words inside each one. If the video counts through items ("five tools", "three steps"), add the HUD tracker and a full-screen `chapter` at each item. A recap at the end is a full-screen `list`, and the last line is a `cta`. Pick what lands on which word: nouns and numbers the speaker stresses. For each beat, name the feeling and the hero element (see "Motion design principles").
 3. **Write `story.json`** in `Documents\CapCut Assets\<video>\motion\` (shape below; full examples in `references/examples/`). Use cues for every time.
 4. **Check the cues:** `node render.mjs story.json --check`. Read the cue table: does each cue land on the word you meant? Read the warnings too: a cue outside its scene, or dead air (nothing new on screen for 3.5 s or more). Fix them.
-5. **Look at stills:** `node render.mjs story.json --still t1,t2,...` at the moments just after the main words. Open `render/stills_sheet.png` and look at it. Check for text that overflows, marks that miss their target, anything readable too early, and anything that crowds the HUD.
+5. **Look at stills:** `node render.mjs story.json --still t1,t2,...` at the moments just after the main words. Open `render/stills_sheet.png` and look at it. Check for text that overflows, marks that miss their target, anything readable too early, and anything that crowds the HUD. Then run through the motion-design quality checklist for the entrances in those stills.
 6. **Render:** `node render.mjs story.json --workers 6`. On this laptop it takes about 3–5 s per second of panel, so run anything over about 20 s in the background. It writes `render/panel_<from>-<to>s.mp4`, one `full_<id>.mp4` per full-screen scene, `story.resolved.json`, `cues.txt` and `capcut.json`.
 7. **Preview on the speaker:** `py -I compose.py preview render/story.resolved.json --video <clip> --top <px>`. `--top` frames the speaker in the bottom half: the head must sit clearly below the seam (the capcut skill's framing rule). If the video already has a capcut-talking-head-style project.json with pause cuts and speeds, also run `py -I compose.py edit <preview.mp4> <project.json> --start <clip s at preview 0>`, and send the user that version, because it plays like their edit. Make the sheets from the uncut preview, where the times are clip seconds. Then make a `compose.py sheet` of the preview at the key word times, and look at it. For one or two transitions, look at every frame too (`ffmpeg ... -vf fps=30,tile=7x2`) to make sure nothing flickers or jumps.
 8. **Hand off.**
